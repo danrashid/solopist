@@ -5,11 +5,20 @@
 Download and install [soloist_release_x86_64](https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz), then:
 
 ```bash
+sudo apt install ffmpeg pavucontrol
 python3 -m venv .venv
 . .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 ## Usage
+
+### Prime
+
+```bash
+pactl list short sources
+pactl set-default-source [SOURCE]
+```
 
 ### Pair
 
