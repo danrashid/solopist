@@ -7,89 +7,117 @@ import sounddevice as sd
 
 import json
 import os
+from pathlib import Path
 import socket
 import subprocess
+import sys
 import time
 
 load_dotenv()
 
+OUT_DIR = sys.argv[1]
 HOSTNAME = socket.gethostname()
 SOLOIST_API_KEY = os.getenv("SOLOIST_API_KEY")
 WS = os.getenv("WS")
 
-track_id = "2073QOEC8rBtSyTsRyaWiP"
-
-chunks = []
+samplerate = 48000
 
 
-def callback(indata, frames, time, status):
-    chunks.append(indata.copy())
+def capture(track_id, out_file):
+    chunks = []
 
+    def callback(indata, frames, time, status):
+        chunks.append(indata.copy())
 
-stream = sd.InputStream(samplerate=44100, channels=2, device="pulse", callback=callback)
-stream.start()
+    stream = sd.InputStream(
+        samplerate=samplerate, channels=2, device="pulse", callback=callback
+    )
+    stream.start()
 
-player = subprocess.Popen(
-    [
-        "soloist",
-        "--device-name",
-        HOSTNAME,
-        "--api-key",
-        SOLOIST_API_KEY,
-        "--single-track",
-        f"spotify:track:{track_id}",
-        "--ws",
-        WS,
+    player = subprocess.Popen(
+        [
+            "soloist",
+            "--device-name",
+            HOSTNAME,
+            "--api-key",
+            SOLOIST_API_KEY,
+            "--single-track",
+            f"spotify:track:{track_id}",
+            "--ws",
+            WS,
+        ]
+    )
+
+    time.sleep(1)  # Wait for player to start
+    ctl_now = subprocess.run(
+        ["soloist", "ctl", "now", "--json"], text=True, capture_output=True
+    )
+    metadata = json.loads(ctl_now.stdout)["item"]["decorations"]
+
+    player.wait()
+    stream.stop()
+    stream.close()
+
+    ffmpeg_cmd = [
+        "ffmpeg",
+        "-y",
+        "-f",
+        "f32le",
+        "-ar",
+        str(samplerate),  # Is this necessary?
+        "-ac",
+        "2",
+        "-i",
+        "pipe:0",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "256k",
+        out_file,
     ]
-)
-time.sleep(1)  # Wait for player to start
-ctl_now = subprocess.run(
-    ["soloist", "ctl", "now", "--json"], text=True, capture_output=True
-)
-metadata = json.loads(ctl_now.stdout)["item"]["decorations"]
-player.wait()
+    ffmpeg = subprocess.Popen(
+        ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL
+    )
+    audio = np.concatenate(chunks, axis=0)
+    ffmpeg.communicate(input=audio.tobytes())
+    ffmpeg.wait()
 
-stream.stop()
-stream.close()
+    return metadata
 
-audio = np.concatenate(chunks, axis=0)
 
-ffmpeg_cmd = [
-    "ffmpeg",
-    "-y",
-    "-f",
-    "f32le",
-    "-ar",
-    "44100",
-    "-ac",
-    "2",
-    "-i",
-    "pipe:0",
-    "-c:a",
-    "aac",
-    "-b:a",
-    "256k",
-    f"{track_id}.m4a",
-]
+def annotate(metadata, out_file):
+    easy_mp4 = EasyMP4(out_file)
+    easy_mp4["title"] = metadata["identity"]["name"]
+    easy_mp4["album"] = metadata["parent"]["entity"]["decorations"]["identity"]["name"]
+    easy_mp4["artist"] = ", ".join(
+        [c["entity"]["decorations"]["identity"]["name"] for c in metadata["creators"]]
+    )
+    easy_mp4.save()
 
-ffmpeg = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
-ffmpeg.communicate(input=audio.tobytes())
-ffmpeg.wait()
+    cover_url = next(
+        (
+            c["url"]
+            for c in metadata["visual_identity"]["cover"]
+            if c["size"] == "xlarge"
+        ),
+        None,
+    )
+    r = requests.get(cover_url)
+    r.raise_for_status()
+    mp4 = MP4(out_file)
+    mp4["covr"] = [MP4Cover(r.content, imageformat=MP4Cover.FORMAT_JPEG)]
+    mp4.save()
 
-m4a = EasyMP4(f"{track_id}.m4a")
-m4a["title"] = metadata["identity"]["name"]
-m4a["album"] = metadata["parent"]["entity"]["decorations"]["identity"]["name"]
-m4a["artist"] = ", ".join(
-    [c["entity"]["decorations"]["identity"]["name"] for c in metadata["creators"]]
-)
-m4a.save()
 
-cover_url = next(
-    (c["url"] for c in metadata["visual_identity"]["cover"] if c["size"] == "xlarge"),
-    None,
-)
-r = requests.get(cover_url)
-r.raise_for_status()
-m4a = MP4(f"{track_id}.m4a")
-m4a["covr"] = [MP4Cover(r.content, imageformat=MP4Cover.FORMAT_JPEG)]
-m4a.save()
+def main():
+    for line in sys.stdin:
+        track_id = line.rstrip("\n")
+        if track_id:
+            out_file = f"{OUT_DIR}/{track_id}.m4a"
+            if not Path(out_file).is_file():
+                metadata = capture(track_id, out_file)
+                annotate(metadata, out_file)
+
+
+if __name__ == "__main__":
+    main()

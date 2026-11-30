@@ -13,6 +13,10 @@ pip install -r requirements.txt
 
 ## Usage
 
+```bash
+python main.py [OUT_DIR] < tracks.txt
+```
+
 ### Prime
 
 ```bash
