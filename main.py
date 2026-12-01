@@ -46,7 +46,7 @@ def capture(track_id, out_file):
         ]
     )
 
-    time.sleep(1)  # Wait for player to start
+    time.sleep(10)  # Wait for player to start
     ctl_now = subprocess.run(
         ["soloist", "ctl", "now", "--json"], text=True, capture_output=True
     )
