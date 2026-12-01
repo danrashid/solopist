@@ -29,9 +29,7 @@ def capture(track_id, out_file):
     def callback(indata, frames, time, status):
         chunks.append(indata.copy())
 
-    stream = sd.InputStream(
-        samplerate=samplerate, channels=2, device="pulse", callback=callback
-    )
+    stream = sd.InputStream(samplerate=samplerate, channels=2, callback=callback)
     stream.start()
 
     player = subprocess.Popen(

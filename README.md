@@ -3,7 +3,14 @@
 ## Requirements
 
 - [ffmpeg](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases)
-- Audio loopback (via pavucontrol, pactl, snd-aloop, etc.)
+- Audio loopback. For raspi lite:
+
+```bash
+sudo apt install pipewire pipewire-pulse wireplumber pipewire-alsa pulseaudio-utils
+systemctl --user enable --now pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service
+sudo loginctl enable-linger $USER
+pactl load-module module-null-sink sink_name=soloist_record sink_properties=device.description="Soloist_Recorder"
+```
 
 ## Setup
 
@@ -19,8 +26,10 @@ pip install -r requirements.txt
 
 ### Pair
 
+Omit `--pipewire-device` if not using the raspi lite loopback:
+
 ```bash
-source .env && soloist --device-name "$HOSTNAME" --api-key "$SOLOIST_API_KEY" --pair
+source .env && soloist --device-name "$HOSTNAME" --api-key "$SOLOIST_API_KEY" --pipewire-device "soloist_record" --pair
 ```
 
 Then open the Spotify app and connect to $HOSTNAME
