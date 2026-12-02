@@ -3,7 +3,9 @@
 ## Requirements
 
 - [ffmpeg](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases)
-- Audio loopback. For raspi lite:
+- An active audio loopback device
+
+### For raspi lite
 
 ```bash
 sudo apt install pipewire pipewire-pulse wireplumber pipewire-alsa pulseaudio-utils
@@ -20,22 +22,25 @@ Download and install [soloist_release_x86_64](https://soloist-builds.spotifycdn.
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
+cp .env.template .env
 ```
+
+Then populate `.env`.
 
 ## Usage
 
 ### Pair
 
-Omit `--pipewire-device` if not using the raspi lite loopback:
-
 ```bash
-source .env && soloist --device-name "$HOSTNAME" --api-key "$SOLOIST_API_KEY" --pipewire-device "soloist_record" --pair
+source .env && soloist --device-name "$HOSTNAME" --api-key "$SOLOIST_API_KEY" --pair
 ```
 
-Then open the Spotify app and connect to $HOSTNAME
+For raspi lite, add `--pipewire-device soloist_record`.
+
+Then open the Spotify app and connect to $HOSTNAME.
 
 ### Rip
 
 ```bash
-python main.py [OUT_DIR] < tracks.txt
+python main.py [OUT_DIR]
 ```
