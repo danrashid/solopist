@@ -21,15 +21,18 @@ SOLOIST_API_KEY = os.getenv("SOLOIST_API_KEY")
 WS = os.getenv("WS")
 
 samplerate = 48000
+chunks = []
+
+
+def callback(indata, frames, time, status):
+    chunks.append(indata.copy())
+
+
+stream = sd.InputStream(samplerate=samplerate, channels=2, callback=callback)
 
 
 def capture(track_id, out_file):
-    chunks = []
-
-    def callback(indata, frames, time, status):
-        chunks.append(indata.copy())
-
-    stream = sd.InputStream(samplerate=samplerate, channels=2, callback=callback)
+    chunks.clear()
     stream.start()
 
     player = subprocess.Popen(
@@ -54,7 +57,6 @@ def capture(track_id, out_file):
 
     player.wait()
     stream.stop()
-    stream.close()
 
     ffmpeg_cmd = [
         "ffmpeg",
@@ -113,8 +115,13 @@ def main():
         if track_id:
             out_file = f"{OUT_DIR}/{track_id}.m4a"
             if not Path(out_file).is_file():
-                metadata = capture(track_id, out_file)
-                annotate(metadata, out_file)
+                try:
+                    metadata = capture(track_id, out_file)
+                    annotate(metadata, out_file)
+                except:
+                    stream.close()
+                    Path(out_file).unlink(missing_ok=True)
+                    raise
 
 
 if __name__ == "__main__":
