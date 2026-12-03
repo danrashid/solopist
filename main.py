@@ -18,12 +18,13 @@ from urllib.parse import urlparse, parse_qs, quote
 
 load_dotenv()
 
-OUT_DIR = sys.argv[1]
-HOSTNAME = socket.gethostname()
 CLIENT_ID = os.getenv("CLIENT_ID")
 CLIENT_SECRET = os.getenv("CLIENT_SECRET")
 PORT = int(os.getenv("PORT"))
 SOLOIST_API_KEY = os.getenv("SOLOIST_API_KEY")
+
+OUT_DIR = sys.argv[1]
+HOSTNAME = socket.gethostname()
 
 SAMPLERATE = 48000
 REDIRECT_URI = f"http://127.0.0.1:{PORT}/callback.html"
