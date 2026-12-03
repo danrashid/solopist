@@ -16,7 +16,7 @@ pactl load-module module-null-sink sink_name=soloist_record sink_properties=devi
 
 ## Setup
 
-Download and install [soloist_release_x86_64](https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz), then:
+Download and install [soloist](https://developer.spotify.com/documentation/soloist/reference/downloads-and-updates), then:
 
 ```bash
 python3 -m venv .venv
