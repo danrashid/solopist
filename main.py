@@ -1,20 +1,22 @@
+import base64
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler
+import os
+from pathlib import Path
+import re
+import socket
+import socketserver
+import subprocess
+import sys
+from urllib.parse import urlparse, parse_qs, quote
+
+
 from dotenv import load_dotenv
 from mutagen.easymp4 import EasyMP4
 from mutagen.mp4 import MP4, MP4Cover
 import numpy as np
 import requests
 import sounddevice as sd
-
-import base64
-from concurrent.futures import ThreadPoolExecutor
-from http.server import BaseHTTPRequestHandler
-import os
-from pathlib import Path
-import socket
-import socketserver
-import subprocess
-import sys
-from urllib.parse import urlparse, parse_qs, quote
 
 load_dotenv()
 
@@ -91,6 +93,21 @@ def annotate(track, out_file):
     mp4.save()
 
 
+def clean(s):
+    s = re.sub(r" - .*$", "", s)  # e.g. " - Remastered ..."
+    s = re.sub(r" \(.*$", "", s)  # e.g. " (feat. ...)"
+    s = re.sub(r"[^\w]+", "_", s)
+    s = re.sub(r"^_", "", s)
+    s = re.sub(r"_$", "", s)
+    return s
+
+
+def name_file(track):
+    return " ".join(
+        [clean(track["artists"][0]["name"]), clean(track["name"]), track["id"]]
+    )
+
+
 def download(tracks):
     chunks = []
 
@@ -99,7 +116,7 @@ def download(tracks):
 
     with sd.InputStream(samplerate=SAMPLERATE, channels=2, callback=callback) as stream:
         for track in tracks:
-            out_file = f"{OUT_DIR}/{track["id"]}.m4a"
+            out_file = f"{OUT_DIR}/{name_file(track)}.m4a"
             out_path = Path(out_file)
             if not out_path.is_file():
                 try:
